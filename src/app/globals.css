@@ -1,26 +1,325 @@
 @import "tailwindcss";
 
+/* ============================ Runtime theme palettes ============================ */
+/* Light is the default; an inline script sets data-theme from localStorage or the
+   system preference before paint. Accents are shared across both themes. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #f5f6fb;
+  --ink-2: #eceef7;
+  --surface: #ffffff;
+  --surface-2: #f0f1f9;
+  --line: #e2e4f0;
+  --fg: #14141f;
+  --muted: #52546b;
+  --faint: #8688a0;
+
+  --violet: #7c5cff;
+  --indigo: #5b6cff;
+  --cyan: #06b6d4;
+  --pink: #ec4899;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+
+  /* elevation (light: soft grey shadows) */
+  --shadow-1: 0 1px 2px rgba(17, 17, 34, 0.06), 0 1px 3px rgba(17, 17, 34, 0.04);
+  --shadow-2: 0 4px 14px -2px rgba(17, 17, 34, 0.09), 0 2px 6px rgba(17, 17, 34, 0.05);
+  --shadow-3: 0 20px 44px -14px rgba(17, 17, 34, 0.18), 0 6px 14px rgba(17, 17, 34, 0.08);
+  --highlight: rgba(255, 255, 255, 0.7);
+
+  /* motion easing */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root[data-theme="dark"] {
+  --ink: #06060b;
+  --ink-2: #0a0a14;
+  --surface: #101020;
+  --surface-2: #16162a;
+  --line: #24243c;
+  --fg: #ececf3;
+  --muted: #9797b3;
+  --faint: #6b6b85;
+
+  --cyan: #22d3ee;
+  --pink: #ff5c8a;
+  --emerald: #34d399;
+  --amber: #fbbf24;
+
+  /* elevation (dark: deeper shadows + faint top highlight) */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 6px 20px -4px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 26px 54px -16px rgba(0, 0, 0, 0.72), 0 8px 22px rgba(0, 0, 0, 0.5);
+  --highlight: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
 }
 
+/* Fallback if the inline script hasn't run (JS disabled): honour system dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme]) {
+    --ink: #06060b; --ink-2: #0a0a14; --surface: #101020; --surface-2: #16162a;
+    --line: #24243c; --fg: #ececf3; --muted: #9797b3; --faint: #6b6b85;
+    --cyan: #22d3ee; --pink: #ff5c8a; --emerald: #34d399; --amber: #fbbf24;
+    color-scheme: dark;
   }
 }
 
+/* ============================ Design tokens ============================ */
+@theme {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-violet: var(--violet);
+  --color-indigo: var(--indigo);
+  --color-cyan: var(--cyan);
+  --color-pink: var(--pink);
+  --color-emerald: var(--emerald);
+  --color-amber: var(--amber);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius: 1rem;
+
+  /* ambient motion */
+  --animate-aurora: aurora 18s ease-in-out infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-shimmer: shimmer 2.5s linear infinite;
+  --animate-spin-slow: spin 26s linear infinite;
+  --animate-pulse-glow: pulseGlow 3.5s ease-in-out infinite;
+}
+
+@keyframes aurora {
+  0%, 100% { transform: translate3d(0,0,0) scale(1); opacity: 0.55; }
+  50% { transform: translate3d(4%, -3%, 0) scale(1.15); opacity: 0.8; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* ============================ Base ============================ */
+html { scroll-behavior: smooth; }
+html { transition: none; }
+body { transition: background 0.3s ease, color 0.3s ease; }
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Ambient page backdrop: fine grid + drifting color blobs */
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 60rem at 15% -10%, color-mix(in oklab, var(--color-violet) 22%, transparent), transparent 60%),
+    radial-gradient(50rem 50rem at 100% 10%, color-mix(in oklab, var(--color-cyan) 16%, transparent), transparent 55%),
+    radial-gradient(50rem 40rem at 50% 120%, color-mix(in oklab, var(--color-pink) 14%, transparent), transparent 55%),
+    var(--color-ink);
+}
+.page-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+  opacity: 0.5;
+}
+/* fine film grain for a premium, less-flat feel */
+.page-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============================ Utilities ============================ */
+.glass {
+  background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid color-mix(in oklab, var(--color-line) 90%, transparent);
+  box-shadow: var(--shadow-2), inset 0 1px 0 0 var(--highlight);
+}
+.glass-2 {
+  background: color-mix(in oklab, var(--color-surface-2) 60%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid color-mix(in oklab, #ffffff 8%, transparent);
+}
+
+.text-gradient {
+  background: linear-gradient(100deg, var(--color-fg) 0%, var(--color-violet) 45%, var(--color-cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.text-gradient-brand {
+  background: linear-gradient(100deg, var(--color-violet), var(--color-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-gradient { background: linear-gradient(100deg, var(--color-violet), var(--color-indigo) 55%, var(--color-cyan)); }
+
+.glow-violet { box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-violet) 40%, transparent), 0 12px 48px -12px color-mix(in oklab, var(--color-violet) 55%, transparent); }
+.glow-soft { box-shadow: 0 20px 70px -30px color-mix(in oklab, var(--color-violet) 60%, transparent); }
+
+/* animated gradient border */
+.border-glow {
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+.border-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, var(--color-violet), transparent 30%, transparent 70%, var(--color-cyan));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.shimmer {
+  background: linear-gradient(110deg, transparent 30%, color-mix(in oklab, #fff 14%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@layer components {
+/* ---- elevated card surface (faint top highlight + layered shadow) ---- */
+.card {
+  position: relative;
+  background: color-mix(in oklab, var(--color-surface) 90%, transparent);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1), inset 0 1px 0 0 var(--highlight);
+}
+.card-hover {
+  transition: transform 0.28s var(--ease-out), box-shadow 0.28s var(--ease-out), border-color 0.2s ease;
+  will-change: transform;
+}
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-3), inset 0 1px 0 0 var(--highlight);
+  border-color: color-mix(in oklab, var(--color-violet) 38%, var(--color-line));
+}
+
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-out), box-shadow 0.22s var(--ease-out), background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+.btn-primary {
+  background: linear-gradient(100deg, var(--color-violet), var(--color-indigo) 55%, var(--color-cyan));
+  color: #fff;
+  box-shadow: 0 8px 22px -8px color-mix(in oklab, var(--color-violet) 65%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px -8px color-mix(in oklab, var(--color-violet) 72%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.34);
+}
+.btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+.btn-secondary {
+  background: color-mix(in oklab, var(--color-surface) 78%, transparent);
+  border: 1px solid var(--color-line);
+  color: var(--color-fg);
+  box-shadow: var(--shadow-1);
+}
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  background: var(--color-surface);
+  border-color: color-mix(in oklab, var(--color-violet) 32%, var(--color-line));
+  box-shadow: var(--shadow-2);
+}
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+/* ---- pill chip ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-line);
+  background: color-mix(in oklab, var(--color-surface) 60%, transparent);
+  border-radius: 999px;
+  box-shadow: var(--shadow-1);
+}
+
+/* ---- skeleton loader ---- */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-surface-2) 85%, transparent);
+  border-radius: 0.5rem;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, color-mix(in oklab, var(--color-fg) 9%, transparent) 45%, transparent 65%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* ---- focus ring (accessible + on-brand) ---- */
+:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-violet) 75%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+a:focus-visible,
+button:focus-visible {
+  outline-offset: 3px;
+}
+}
+
+/* thin premium scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 99px; border: 2px solid var(--color-ink); }
+::-webkit-scrollbar-thumb:hover { background: var(--color-faint); }
+
+::selection { background: color-mix(in oklab, var(--color-violet) 45%, transparent); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }

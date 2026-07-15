@@ -1,0 +1,115 @@
+// Prisma schema for the AI PC Builder.
+// Dev uses SQLite for zero-config setup. To move to Postgres for production,
+// change `provider` to "postgresql" and point DATABASE_URL at your instance.
+//
+// Design notes:
+// - A single `Component` table holds every part (CPU, GPU, mobo, ...). The
+//   compatibility fields that the engine actually queries on are promoted to
+//   real columns; everything else (and list-type fields like socket support)
+//   lives in the `specs` JSON blob.
+// - `Build` + `Order` exist so the "save / share build" and future "place an
+//   order" flows can slot in without a migration rewrite.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// category values (SQLite has no enums, so we validate in code via Zod):
+//   cpu | gpu | motherboard | ram | storage | psu | case | cooler
+model Component {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  category    String // see list above
+  brand       String
+  name        String
+  price       Int // whole currency units (INR ₹) — components are always whole-rupee priced
+  imageUrl    String?
+  releaseYear Int?
+
+  // --- Cross-cutting compatibility columns (nullable; only some apply per category) ---
+  socket      String? // cpu, motherboard  (e.g. "AM5", "LGA1851")
+  formFactor  String? // motherboard, case, psu  (e.g. "ATX", "mATX", "ITX", "SFX")
+  memoryType  String? // cpu(support), motherboard, ram  ("DDR4" | "DDR5")
+  powerDraw   Int? // cpu tdp, gpu tdp — summed to size the PSU (watts)
+  wattage     Int? // psu output (watts)
+  lengthMm    Int? // gpu length
+  heightMm    Int? // cooler height
+  capacityGb  Int? // ram / storage capacity
+  speedMhz    Int? // ram speed
+  iface       String? // storage interface ("NVMe" | "SATA")
+  pcieGen     Int? // pcie generation
+
+  // --- Recommendation inputs ---
+  perfScore Int    @default(50) // 0-100 performance tier WITHIN this category
+  aesthetic String @default("neutral") // "white" | "black" | "rgb" | "neutral" — for the aesthetic filter
+  tdpRating Int? // cooler: max CPU TDP it can handle
+
+  // --- Everything else + list-type fields (socketSupport[], formFactorSupport[], ...) ---
+  specs Json?
+
+  // --- Pricing provenance ---
+  // `price` is the EFFECTIVE price shown to users. It starts as the market price
+  // and is later overridden by your own inventory price when you add stock.
+  //   priceSource: "seed" (initial) | "market" (daily AI web refresh) | "inventory" (your own)
+  marketPrice    Int? // last price fetched by the daily AI market-price job
+  priceSource    String    @default("seed")
+  priceUpdatedAt DateTime?
+
+  // --- Commerce-ready fields (used later by the order flow / your inventory) ---
+  stock        Int     @default(0) // your on-hand stock; 0 until you load inventory
+  sku          String? // your internal SKU (overrides market listing when set)
+  affiliateUrl String?
+
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  buildParts BuildPart[]
+
+  @@index([category])
+  @@index([category, price])
+}
+
+// A saved / shared build. Later, an Order references one of these.
+model Build {
+  id         String      @id @default(cuid())
+  shareId    String      @unique @default(cuid()) // public, shareable link id
+  name       String      @default("My Build")
+  purpose    String // primary use case ("gaming", "coding", "editing", ...)
+  purposes   Json? // full multi-purpose selection
+  budget     Int? // target budget (whole INR ₹), optional
+  aesthetic  String      @default("neutral")
+  totalPrice Int         @default(0)
+  tier       String      @default("balanced") // "value" | "balanced" | "performance"
+  parts      BuildPart[]
+  orders     Order[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+// Join row: one selected component within a build.
+model BuildPart {
+  id          String    @id @default(cuid())
+  build       Build     @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  buildId     String
+  component   Component @relation(fields: [componentId], references: [id])
+  componentId String
+  quantity    Int       @default(1)
+
+  @@unique([buildId, componentId])
+}
+
+// Stub for the future ordering flow (kept minimal on purpose).
+model Order {
+  id         String   @id @default(cuid())
+  build      Build    @relation(fields: [buildId], references: [id])
+  buildId    String
+  status     String   @default("pending") // pending | confirmed | assembling | shipped | delivered
+  customer   Json? // name / contact / address captured at checkout
+  totalPrice Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
