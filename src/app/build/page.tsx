@@ -46,7 +46,7 @@ const RAM_OPTIONS: { label: string; value: number | undefined }[] = [
 ];
 
 const MIN_BUDGET = 20000;
-const  MAX_BUDGET= 1000000;
+const  MAX_BUDGET= 400000;
 
 export default function BuildPage() {
   const {
@@ -184,7 +184,7 @@ export default function BuildPage() {
               <span>{inrCompact(MAX_BUDGET)}</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {[50000, 80000, 120000, 200000, 500000, 1000000].map((p) => {
+              {[50000, 80000, 120000, 200000, 300000, 400000].map((p) => {
                 const active = !noBudget && effectiveBudget === p;
                 return (
                   <button
