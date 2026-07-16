@@ -15,9 +15,9 @@ Recommended: **Neon** (serverless Postgres, generous free tier, pairs perfectly 
    - **Pooled** connection (has `-pooler` in the host) → used by the app at runtime.
    - **Direct** connection (no `-pooler`) → used for migrations/seeding.
 
-## Step 2 — Point Prisma at Postgres
+## Step 2 — Prisma is already pointed at Postgres ✅
 
-Edit `prisma/schema.prisma` — change the datasource block:
+`prisma/schema.prisma` is already configured for PostgreSQL:
 
 ```prisma
 datasource db {
@@ -27,7 +27,7 @@ datasource db {
 }
 ```
 
-(That's the only schema change. `Json` fields and everything else work as‑is on Postgres — actually better than on SQLite.)
+Nothing to change. `Json` fields and everything else run natively on Postgres.
 
 ## Step 3 — Set env vars locally and load the data
 

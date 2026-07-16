@@ -1,25 +1,26 @@
 // Prisma schema for the AI PC Builder.
-// Dev uses SQLite for zero-config setup. To move to Postgres for production,
-// change `provider` to "postgresql" and point DATABASE_URL at your instance.
+// Runs on PostgreSQL (Neon in production). DATABASE_URL is the pooled connection
+// used at runtime; DIRECT_URL is the direct connection used for migrations / db push.
 //
 // Design notes:
 // - A single `Component` table holds every part (CPU, GPU, mobo, ...). The
 //   compatibility fields that the engine actually queries on are promoted to
 //   real columns; everything else (and list-type fields like socket support)
 //   lives in the `specs` JSON blob.
-// - `Build` + `Order` exist so the "save / share build" and future "place an
-//   order" flows can slot in without a migration rewrite.
+// - `Build` + `Order` exist so the "save / share build" and "place an order"
+//   flows can slot in without a migration rewrite.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
-// category values (SQLite has no enums, so we validate in code via Zod):
+// category values (validated in code via Zod):
 //   cpu | gpu | motherboard | ram | storage | psu | case | cooler
 model Component {
   id          String  @id @default(cuid())
